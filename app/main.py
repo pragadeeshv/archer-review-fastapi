@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import platform
 from contextlib import asynccontextmanager
+from importlib.metadata import version as pkg_version
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -48,3 +50,17 @@ app.include_router(agent_router)
 @app.get("/health", tags=["Health"])
 async def health_check():
     return {"status": "ok"}
+
+
+@app.get("/version", tags=["Health"])
+async def version_info():
+    return {
+        "app": app.version,
+        "python": platform.python_version(),
+        "dependencies": {
+            "fastapi": pkg_version("fastapi"),
+            "sqlalchemy": pkg_version("sqlalchemy"),
+            "pydantic": pkg_version("pydantic"),
+            "uvicorn": pkg_version("uvicorn"),
+        },
+    }
