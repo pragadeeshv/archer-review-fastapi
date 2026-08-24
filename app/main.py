@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-from app.database import engine
+from app.database import async_session, engine
 from app.routers.agent import router as agent_router
 from app.routers.order import router as order_router
 from app.routers.telegram import poll_telegram
@@ -48,3 +50,20 @@ app.include_router(agent_router)
 @app.get("/health", tags=["Health"])
 async def health_check():
     return {"status": "ok"}
+
+
+@app.get("/health/db", tags=["Health"])
+async def database_health_check():
+    try:
+        async with async_session() as session:
+            await session.execute(text("SELECT 1"))
+        return {"status": "ok", "database": "connected"}
+    except Exception as exc:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "error",
+                "database": "disconnected",
+                "detail": str(exc),
+            },
+        )
