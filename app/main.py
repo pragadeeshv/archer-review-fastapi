@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import platform
 from contextlib import asynccontextmanager
+from importlib.metadata import version as pkg_version
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -48,3 +50,34 @@ app.include_router(agent_router)
 @app.get("/health", tags=["Health"])
 async def health_check():
     return {"status": "ok"}
+
+
+async def _get_nodejs_version() -> str | None:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "node",
+            "--version",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, _ = await proc.communicate()
+        if proc.returncode == 0:
+            return stdout.decode().strip()
+    except FileNotFoundError:
+        pass
+    return None
+
+
+@app.get("/version", tags=["Health"])
+async def version_info():
+    return {
+        "app": app.version,
+        "python": platform.python_version(),
+        "nodejs": await _get_nodejs_version(),
+        "dependencies": {
+            "fastapi": pkg_version("fastapi"),
+            "sqlalchemy": pkg_version("sqlalchemy"),
+            "pydantic": pkg_version("pydantic"),
+            "uvicorn": pkg_version("uvicorn"),
+        },
+    }
